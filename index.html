@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的揪團聚餐神器 (雲端私有完全版)</title>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; background: #f2f7f4; color: #4a3e3d; padding: 20px; }
+        .container { max-width: 700px; margin: 0 auto; background: white; padding: 30px; border-radius: 16px; box-shadow: 0 4px 25px rgba(42, 61, 51, 0.06); }
+        h1, h2 { color: #4e3629; border-bottom: 2px solid #e2ece7; padding-bottom: 8px; }
+        .section { margin-bottom: 35px; }
+        label { font-weight: bold; display: block; margin-top: 15px; margin-bottom: 5px; color: #5c4d4c; }
+        input, select, textarea, button { padding: 12px; margin: 5px 0; border-radius: 8px; border: 1px solid #cfe0d8; width: 100%; box-sizing: border-box; font-size: 16px; color: #4a3e3d; }
+        input:focus, select:focus, textarea:focus { border-color: #7fa998; outline: none; box-shadow: 0 0 0 3px rgba(127, 169, 152, 0.2); }
+        button { background: #7fa998; color: white; border: none; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 15px; }
+        button:hover { background: #4e3629; }
+        .card-grid { display: grid; grid-template-columns: 1fr; gap: 15px; margin-top: 15px; }
+        .card { background: #f7faf8; padding: 18px; border-radius: 10px; border-left: 5px solid #7fa998; position: relative; box-shadow: 0 2px 8px rgba(0,0,0,0.01); user-select: none; cursor: pointer; }
+        .delete-btn { position: absolute; top: 15px; right: 15px; background: #a37976; color: white; border: none; padding: 5px 10px; font-size: 12px; border-radius: 4px; width: auto; margin: 0; cursor: pointer; transition: 0.2s; }
+        .delete-btn:hover { background: #7c5350; }
+        .time-badge { display: inline-block; background: #eef3f0; padding: 6px 12px; border-radius: 20px; font-size: 14px; margin: 5px; border: 1px solid #cfe0d8; color: #4a3e3d; }
+        .preference-box { background: #fff; border: 1px solid #cfe0d8; padding: 15px; border-radius: 10px; margin-top: 5px; }
+        .pref-label { font-size: 14px; color: #7fa998; font-weight: bold; margin-top: 8px; display: block; }
+        
+        /* 歷史紀錄專用美化樣式 */
+        .booking-table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; text-align: left; }
+        .booking-table th { background-color: #7fa998; color: white; padding: 10px; border: 1px solid #cfe0d8; }
+        .booking-table td { padding: 10px; border: 1px solid #cfe0d8; background: #fafdfb; }
+        .booking-table tr:nth-child(even) td { background: #f2f7f4; }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1 style="text-align: center; color: #4e3629;">🍽️ 揪團聚餐神器 (自主管理版)</h1>
+    <p style="text-align: center; color: #5c4d4c;">已成功接通專屬雲端資料庫，資料跨裝置即時同步！</p>
+
+    <div style="background: #fdfdfd; padding: 20px; border-radius: 12px; margin-bottom: 30px; border: 1px dashed #cfe0d8;">
+        <h2 style="color: #4e3629; margin-top: 0;">⚙️ 主人後台 (只有你看得到)</h2>
+        
+        <h3>新增想吃餐廳</h3>
+        <input type="text" id="resName" placeholder="餐廳名稱（例：橘色涮涮屋 一館）">
+        <input type="text" id="resTime" placeholder="營業時間（例：11:30 - 23:00）">
+        <input type="text" id="resLink" placeholder="訂位連結 / 官網網址">
+        <input type="text" id="resMrt" placeholder="離店家最近的捷運站">
+        
+        <label style="font-size: 14px; color: #4e3629; margin-top: 10px;">📸 上傳餐廳菜單圖片（選填）：</label>
+        <input type="file" id="masterMenuImg" accept="image/*" style="background: white; padding: 8px;">
+        <div id="masterUploadStatus" style="font-size: 12px; color: #7fa998; margin-top: 2px; font-weight: bold;"></div>
+
+        <button onclick="addRestaurant()">➕ 加入餐廳清單</button>
+
+        <h3 style="margin-top: 25px;">更新我有空的時間 (以 3 小時為單位)</h3>
+        <input type="datetime-local" id="timeInput">
+        <button onclick="addTimeSlot()" style="background: #4e3629;">📅 加入有空時段 (自動算 3 小時)</button>
+        <div id="ownerTimeSlots" style="margin-top: 10px;"></div>
+    </div>
+
+    <hr style="border: 0; border-top: 2px solid #dee2e6; margin: 40px 0;">
+
+    <div class="section">
+        <h2>👥 朋友揪團專區 (分享給朋友填寫)</h2>
+        
+        <label>1. 選擇想吃的餐廳：</label>
+        <div id="restaurantContainer" class="card-grid"></div>
+
+        <div style="background: #f7faf8; padding: 18px; border-radius: 10px; margin-top: 15px; border: 1px dashed #cfe0d8;">
+            <h4 style="color: #4e3629; margin: 0 0 10px 0;">💡 想吃別的？你也可以自己新增餐廳！</h4>
+            <p style="color: #a37976; font-size: 14px; margin: 0 0 10px 0; font-weight: bold;">⚠️ 溫馨提醒：自己新增餐廳的朋友，可能要麻煩你負責訂位喔！（大感謝嘻嘻）</p>
+            <input type="text" id="friendResName" placeholder="餐廳名稱（例：屋馬燒肉）" style="background: white;">
+            <input type="text" id="friendResLink" placeholder="Google 地址連結" style="background: white;">
+            
+            <label style="font-size: 14px; color: #4e3629; margin-top: 10px;">📸 順便上傳菜單圖片（選填）：</label>
+            <input type="file" id="friendMenuImg" accept="image/*" style="background: white; padding: 8px;">
+            <div id="friendUploadStatus" style="font-size: 12px; color: #7fa998; margin-top: 2px; font-weight: bold;"></div>
+
+            <button onclick="friendAddRestaurant()" style="background: #a37976; margin-top: 10px; font-size: 14px; padding: 8px 12px; width: auto; display: block;">➕ 由我訂位並新增這家</button>
+        </div>
+
+        <label style="margin-top: 25px;">2. 選擇聚餐時間段（請依偏好順序排列）：</label>
+        <div class="preference-box">
+            <span class="pref-label">🥇 第一志願 (最方便的時間) * <span id="firstSlotWarning" style="color: #a37976; font-weight: normal; font-size: 12px;"></span></span>
+            <select id="friendTimeSelect1">
+                <option value="">-- 請選擇第一志願 --</option>
+            </select>
+
+            <span class="pref-label">🥈 第二志願 (也可以的時間)</span>
+            <select id="friendTimeSelect2">
+                <option value="">-- 請選擇第二志願 (選填) --</option>
+            </select>
+
+            <span class="pref-label">🥉 第三志願 (勉強可以的時間)</span>
+            <select id="friendTimeSelect3">
+                <option value="">-- 請選擇第三志願 (選填) --</option>
+            </select>
+        </div>
+
+        <label style="margin-top: 25px;">3. 填寫您的大名（不准給我匿名喔 ^_^）：</label>
+        <input type="text" id="friendName" placeholder="怎麼稱呼你呢？">
+
+        <label>4. 你的 Email：</label>
+        <input type="email" id="friendEmail" placeholder="收件通知用（例：jqissopretty@gmail.com）">
+
+        <button onclick="submitBooking()" style="background: #7fa998; font-size: 18px; padding: 15px;">🚀 送出預約並開啟發信軟體</button>
+    </div>
+
+    <hr style="border: 0; border-top: 2px solid #dee2e6; margin: 40px 0;">
+
+    <div class="section">
+        <h2>📊 目前收到的預約回覆紀錄</h2>
+        <div style="overflow-x: auto;">
+            <table class="booking-table">
+                <thead>
+                    <tr>
+                        <th>姓名</th>
+                        <th>選定餐廳</th>
+                        <th>志願序時段</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="bookingHistoryTableBody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    const BIN_ID = "6a20342af5f4af5e29b2b6a3"; 
+    const MASTER_KEY = "$2a$10$uOal3toA4O05yn7lBCRjIuSsQUo9ugyE.B2KA6SSMba5h/XAg12EG"; 
+    const API_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+    const IMGBB_KEY = "4cac290eda0413a5e8bf7dc6542d9eee"; 
+
+    let restaurants = [];
+    let timeSlots = [];
+    let bookings = []; 
+    let selectedRestaurant = "";
+
+    loadCloudData();
+
+    async function loadCloudData() {
+        try {
+            const response = await fetch(API_URL, {
+                method: 'GET',
+                headers: { 'X-Master-Key': MASTER_KEY, 'X-Bin-Meta': 'false' }
+            });
+            let data = await response.json();
+            if (data && data.record) data = data.record;
+            if (data) {
+                restaurants = data.restaurants || [];
+                timeSlots = data.timeSlots || [];
+                bookings = data.bookings || []; 
+            }
+        } catch (error) {
+            console.log("雲端載入失敗：", error);
+            const localRes = localStorage.getItem('restaurants');
+            const localSlots = localStorage.getItem('timeSlots');
+            const localBook = localStorage.getItem('bookings');
+            if (localRes) restaurants = JSON.parse(localRes);
+            if (localSlots) timeSlots = JSON.parse(localSlots);
+            if (localBook) bookings = JSON.parse(localBook);
+        }
+        renderAll();
+    }
+
+    async function saveAndRender() {
+        renderAll();
+        localStorage.setItem('restaurants', JSON.stringify(restaurants));
+        localStorage.setItem('timeSlots', JSON.stringify(timeSlots));
+        localStorage.setItem('bookings', JSON.stringify(bookings));
+        try {
+            await fetch(API_URL, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'X-Master-Key': MASTER_KEY },
+                body: JSON.stringify({ restaurants, timeSlots, bookings }) 
+            });
+        } catch (error) {
+            console.error("雲端同步失敗：", error);
+        }
+    }
+
+    async function uploadImageToImgbb(fileInput, statusElement) {
+        if (!fileInput || fileInput.files.length === 0) return "#";
+        statusElement.innerText = "⏳ 菜單圖片正在上傳到雲端圖床，請稍候...";
+        const formData = new FormData();
+        formData.append('image', fileInput.files[0]);
+
+        try {
+            const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_KEY}`, {
+                method: 'POST',
+                body: formData
+            });
+            const imgData = await res.json();
+            if (imgData && imgData.success && imgData.data && imgData.data.url) {
+                statusElement.innerText = "✅ 圖片上傳成功！";
+                return imgData.data.url;
+            }
+        } catch (err) {
+            console.error("圖片上傳失敗：", err);
+        }
+        statusElement.innerText = "❌ 上傳失敗。";
+        return "#";
+    }
+
+    async function addRestaurant() {
+        const nameInput = document.getElementById('resName');
+        const timeInput = document.getElementById('resTime');
+        const linkInput = document.getElementById('resLink');
+        const mrtInput = document.getElementById('resMrt');
+        const imgInput = document.getElementById('masterMenuImg'); 
+        const statusDiv = document.getElementById('masterUploadStatus');
+
+        const name = nameInput.value.trim();
+        const time = timeInput.value.trim();
+        const link = linkInput.value.trim() || "#";
+        const mrt = mrtInput.value.trim();
+
+        if (!name || !time) return alert('餐廳名稱與營業時間必填喔！');
+
+        const menuUrl = await uploadImageToImgbb(imgInput, statusDiv);
+        const finalName = mrt ? `${name} (🚇 ${mrt})` : name;
+
+        restaurants.push({ id: Date.now(), name: finalName, time, link, menuUrl });
+        await saveAndRender();
+        
+        nameInput.value = ""; timeInput.value = ""; linkInput.value = ""; mrtInput.value = ""; imgInput.value = ""; statusDiv.innerText = "";
+        alert(`🎉 主人新增餐廳「${name}」成功！`);
+    }
+
+    async function friendAddRestaurant() {
+        const nameInput = document.getElementById('friendResName');
+        const linkInput = document.getElementById('friendResLink');
+        const imgInput = document.getElementById('friendMenuImg'); 
+        const statusDiv = document.getElementById('friendUploadStatus');
+
+        const name = nameInput.value.trim();
+        const link = linkInput.value.trim() || "#";
+
+        if (!name) return alert('餐廳名稱必填喔！');
+
+        const menuUrl = await uploadImageToImgbb(imgInput, statusDiv);
+        const decoratedName = `${name} (⚠️由新增者負責訂位)`;
+
+        restaurants.push({ id: Date.now(), name: decoratedName, time: "朋友手動推薦", link, menuUrl });
+        await saveAndRender();
+        
+        nameInput.value = ""; linkInput.value = ""; imgInput.value = ""; statusDiv.innerText = "";
+        selectedRestaurant = decoratedName;
+        renderAll();
+        alert(`🎉 朋友推薦餐廳「${name}」成功！`);
+    }
+
+    function addTimeSlot() {
+        const timeVal = document.getElementById('timeInput').value;
+        if (!timeVal) return alert('請選擇起始日期與時間！');
+        const startDate = new Date(timeVal);
+        const endDate = new Date(startDate.getTime() + (3 * 60 * 60 * 1000));
+        const formatDetails = (date) => {
+            const weekDays = ['日','一','二','三','四','五','六'];
+            return {
+                ymd: `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`,
+                week: `(${weekDays[date.getDay()]})`,
+                hm: `${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`
+            };
+        };
+        const start = formatDetails(startDate); const end = formatDetails(endDate);
+        const formattedTimeSlot = `${start.ymd} ${start.week} ${start.hm} - ${end.hm}`;
+        if(timeSlots.includes(formattedTimeSlot)) return alert('這個時間段已經加過囉！');
+        timeSlots.push(formattedTimeSlot); timeSlots.sort(); saveAndRender();
+    }
+
+    function deleteRes(id) { 
+        const password = prompt("請輸入管理授權密碼以移除此餐廳卡片：");
+        if (password === "1217") {
+            const targetRes = restaurants.find(r => r.id === id);
+            if (targetRes && selectedRestaurant === targetRes.name) {
+                selectedRestaurant = "";
+            }
+            restaurants = restaurants.filter(r => r.id !== id); 
+            saveAndRender(); 
+            alert("✅ 餐廳卡片已成功移除！");
+        } else if (password !== null) {
+            alert("❌ 密碼錯誤，拒絕刪除！");
+        }
+    }
+    
+    function deleteTime(index) { 
+        if (confirm("確定要刪除這個時間段嗎？")) {
+            timeSlots.splice(index, 1); 
+            saveAndRender(); 
+        }
+    }
+    
+    function deleteBooking(id) {
+        const password = prompt("請輸入管理授權密碼以移除此項預約紀錄：");
+        if (password === "1217") {
+            bookings = bookings.filter(b => b.id !== id);
+            saveAndRender();
+            alert("✅ 預約紀錄已成功清除！餐廳與時間已重新開放選擇！");
+        } else if (password !== null) {
+            alert("❌ 密碼錯誤，拒絕刪除！");
+        }
+    }
+
+    document.getElementById('friendTimeSelect1').addEventListener('change', renderAll);
+    document.getElementById('friendTimeSelect2').addEventListener('change', renderAll);
+
+    function selectRes(name) { 
+        if (selectedRestaurant === name) {
+            selectedRestaurant = ""; 
+        } else {
+            selectedRestaurant = name; 
+        }
+        renderAll(); 
+    }
+
+    function renderAll() {
+        const resContainer = document.getElementById('restaurantContainer');
+        const takenRestaurantNames = bookings.map(b => b.restaurant);
+        const visibleRestaurants = restaurants.filter(r => !takenRestaurantNames.includes(r.name));
+
+        if (takenRestaurantNames.includes(selectedRestaurant)) {
+            selectedRestaurant = "";
+        }
+
+        if (visibleRestaurants.length === 0) {
+            resContainer.innerHTML = `<p style="color:#aaa; text-align:center;">目前沒有可選餐廳（或所有餐廳都已經被朋友搶先預約走囉！）</p>`;
+        } else {
+            resContainer.innerHTML = visibleRestaurants.map(r => {
+                const timeHtml = r.time === "朋友手動推薦" ? "" : `<p>⏰ <strong>營業時間/菜單備註：</strong> ${r.time}</p>`;
+
+                return `
+                    <div class="card" style="${selectedRestaurant === r.name ? 'background:#eef5f2; border-color:#7fa998; box-shadow:0 0 10px rgba(127,169,152,0.3);' : ''}" onclick="selectRes('${r.name}')">
+                        <button class="delete-btn" onclick="event.stopPropagation(); deleteRes(${r.id});">刪除</button>
+                        <h3>📍 ${r.name}</h3>
+                        ${timeHtml}
+                        ${r.link && r.link !== "#" ? `<div style="margin-top: 8px; font-size: 15px;">🔗 <strong>訂位連結：</strong> <a href="${r.link}" target="_blank" onclick="event.stopPropagation();" style="color: #7fa998; font-weight:bold;">點我前往</a></div>` : ''}
+                        ${r.menuUrl && r.menuUrl !== "#" ? `<div style="margin-top: 8px; font-size: 15px;">📖 <strong>美味菜單：</strong> <a href="${r.menuUrl}" target="_blank" onclick="event.stopPropagation();" style="color: #a37976; font-weight:bold;">👀 點我直接看圖片</a></div>` : ''}
+                        <div style="text-align:right; color:#7fa998; font-weight:bold; font-size:14px; margin-top: 10px;">${selectedRestaurant === r.name ? '✅ 已選定這家' : '點擊選擇這家'}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        const ownerTimeDiv = document.getElementById('ownerTimeSlots');
+        ownerTimeDiv.innerHTML = timeSlots.map((t, idx) => {
+            const displayLabel = (typeof t === 'object') ? '⚠️ 點我按叉叉即可刪除此髒資料' : t;
+            return `<span class="time-badge">${displayLabel} <b style="color:#e63946; cursor:pointer; margin-left:5px;" onclick="deleteTime(${idx})">×</b></span>`;
+        }).join('');
+        
+        const select1 = document.getElementById('friendTimeSelect1');
+        const select2 = document.getElementById('friendTimeSelect2');
+        const select3 = document.getElementById('friendTimeSelect3');
+
+        const val1 = select1.value; const val2 = select2.value; const val3 = select3.value;
+        const safeTimeSlots = timeSlots.filter(t => typeof t === 'string');
+
+        // 🧱 蒐集所有已經被任何人「搶佔第一志願」的時間黑名單（不管是誰、選哪家餐廳都一律封鎖）
+        let takenFirstSlots = [];
+        bookings.forEach(b => {
+            if (b.rawFirstSlot) {
+                takenFirstSlots.push(b.rawFirstSlot);
+            }
+        });
+
+        // 🥇 1. 第一志願選單：排除掉已被搶走的第一志願時段
+        const availableFor1 = safeTimeSlots.filter(t => !takenFirstSlots.includes(t));
+
+        const warningSpan = document.getElementById('firstSlotWarning');
+        if (takenFirstSlots.length > 0) {
+            warningSpan.innerText = `(⚠️ 已有 ${takenFirstSlots.length} 個熱門時段被搶先訂走，選項已自動隱藏防撞期)`;
+            warningSpan.style.color = "#a37976";
+        } else {
+            warningSpan.innerText = "";
+        }
+
+        select1.innerHTML = `<option value="">-- 請選擇第一志願 --</option>` + 
+            availableFor1.map(t => `<option value="${t}">${t}</option>`).join('');
+        select1.value = availableFor1.includes(val1) ? val1 : "";
+
+        // 🥈 2. 第二志願選單：同時排除「別人選走的第一志願」與「自己第一志願選過的時間」
+        const availableFor2 = safeTimeSlots.filter(t => !takenFirstSlots.includes(t) && t !== select1.value);
+        select2.innerHTML = `<option value="">-- 請選擇第二志願 (選填) --</option>` + 
+            availableFor2.map(t => `<option value="${t}">${t}</option>`).join('');
+        select2.value = availableFor2.includes(val2) ? val2 : "";
+
+        // 🥉 3. 第三志願選單：同時排除「別人選走的第一志願」與「自己第一、二志願選過的時間」
+        const availableFor3 = safeTimeSlots.filter(t => !takenFirstSlots.includes(t) && t !== select1.value && t !== select2.value);
+        select3.innerHTML = `<option value="">-- 請選擇 third志願 (選填) --</option>` + 
+            availableFor3.map(t => `<option value="${t}">${t}</option>`).join('');
+        select3.value = availableFor3.includes(val3) ? val3 : "";
+
+        const tableBody = document.getElementById('bookingHistoryTableBody');
+        if (bookings.length === 0) {
+            tableBody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#aaa;">🔍 目前還沒有任何人送出回覆喔。</td></tr>`;
+        } else {
+            tableBody.innerHTML = bookings.map(b => {
+                const displaySlot = b.slot ? b.slot.replace(/\s?\/\s?/g, '<br>') : '未填寫時間';
+                return `
+                    <tr>
+                        <td><strong>${b.name || '神祕朋友'}</strong></td>
+                        <td>${b.restaurant || '未指定餐廳'}</td>
+                        <td style="font-size: 13px; line-height: 1.4;">${displaySlot}</td>
+                        <td><button onclick="deleteBooking(${b.id})" style="margin:0; padding:4px 8px; font-size:12px; background:#a37976; width:auto;">刪除</button></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+
+    function submitBooking() {
+        const name = document.getElementById('friendName').value.trim();
+        const email = document.getElementById('friendEmail').value.trim();
+        
+        const slot1 = document.getElementById('friendTimeSelect1').value;
+        const slot2 = document.getElementById('friendTimeSelect2').value || "未填寫";
+        const slot3 = document.getElementById('friendTimeSelect3').value || "未填寫";
+
+        if (!selectedRestaurant) return alert('請先在上方卡片中「點擊選擇」你想吃的餐廳！');
+        if (!slot1) return alert('請至少選擇「第一志願」的時間段喔！');
+        if (!name || !email) return alert('請填寫你的名字與 Email！');
+
+        if ((slot1 === slot2 && slot2 !== "未填寫") || (slot1 === slot3 && slot3 !== "未填寫") || (slot2 === slot3 && slot2 !== "未填寫" && slot3 !== "未填寫")) {
+            return alert('各志願時間不能選取完全相同的時段喔！');
+        }
+
+        const isFriendCreated = selectedRestaurant.includes("(⚠️由新增者負責訂位)");
+        let bookingNote = "";
+        
+        if (isFriendCreated) {
+            bookingNote = `我（${name}）會幫忙預約餐廳～預約好再傳訊息跟 Jaq 說!`;
+        } else {
+            bookingNote = "再麻煩 Jaq 幫忙預約餐廳了！";
+        }
+
+        const confirmedRestaurantName = selectedRestaurant;
+
+        bookings.push({ 
+            id: Date.now(), 
+            name: name, 
+            restaurant: confirmedRestaurantName, 
+            rawFirstSlot: slot1,
+            slot: `🥇 第一志願：${slot1} / 🥈 第二志願：${slot2} / 🥉 第三志願：${slot3}`
+        });
+
+        // 🧱 核心更新：智慧型撈取該餐廳在原始資料庫中的物件
+        const currentResObj = restaurants.find(r => confirmedRestaurantName.includes(r.name) || r.name.includes(confirmedRestaurantName));
+        const emailMenuUrl = (currentResObj && currentResObj.menuUrl && currentResObj.menuUrl !== "#") ? currentResObj.menuUrl : "未上傳圖片菜單";
+        
+        // 🧱 核心更新：如果這家餐廳是主人列出的口袋名單，且當時有填寫有效的訂位網址，我們把它單獨抓出來
+        const emailBookingUrl = (!isFriendCreated && currentResObj && currentResObj.link && currentResObj.link !== "#") ? currentResObj.link : "";
+
+        saveAndRender(); 
+
+        const mailSubject = `[聚餐確認] ${name} 的時間偏好序：${confirmedRestaurantName}`;
+        let mailBody = `嗨！我是 ${name}，我已經在網頁上選好想吃的餐廳和志願時間囉！\n\n====================\n🍽️ 想去餐廳：${confirmedRestaurantName}\n`;
+        
+        // 如果有填寫訂位連結（且由主人負責），智慧型加進信件最上方，方便你一鍵點開去預訂
+        if (emailBookingUrl) {
+            mailBody += `🔗 餐廳專屬訂位網址：${emailBookingUrl}\n`;
+        }
+
+        if (emailMenuUrl !== "未上傳圖片菜單") {
+            mailBody += `📖 美味菜單傳送門：${emailMenuUrl}\n`;
+        }
+        
+        mailBody += `\n⏱️ 時間志願序明細：\n• 🥇 第一志願：${slot1}\n• 🥈 第二志願：${slot2}\n• 🥉 第三志願：${slot3}\n====================\n\n${bookingNote}`;
+
+        const jaqEmail = "jaquelyntl1217@gmail.com";
+        const combinedRecipients = `${jaqEmail},${email}`;
+
+        window.location.href = `mailto:${combinedRecipients}?subject=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(mailBody)}`;
+
+        const container = document.querySelector('.section');
+        const oldResult = document.getElementById('bookingResultBlock'); if (oldResult) oldResult.remove();
+        container.insertAdjacentHTML('beforeend', `
+            <div id="bookingResultBlock" style="background: #fdfdfd; border: 2px solid #7fa998; padding: 25px; border-radius: 12px; margin-top: 30px; text-align: left; box-shadow: 0 10px 30px rgba(127,169,152,0.15);">
+                <h2 style="color: #4e3629; margin-top: 0; border: none; text-align: center;">🎉 預約偏好已送出！</h2>
+                <p style="color: #5c4d4c; font-size: 16px; margin-bottom: 15px;">謝謝 <strong>${name}</strong>！這家餐廳已成功被您保留，系統已同步為您開啟 Email 軟體。</p>
+                <div style="background: #f7faf8; padding: 15px; border-radius: 8px; border: 1px solid #cfe0d8; font-size: 15px; line-height: 1.6;">
+                    <b style="color: #4e3629;">🍴 成功保留餐廳：</b> ${confirmedRestaurantName}<br>
+                    <b style="color: #7fa998; margin-top: 5px; display:inline-block;">⏱️ 您排定的志願序：</b><br>
+                    • 🥇 第一志願：${slot1}<br>
+                    • 🥈 第二志願：${slot2}<br>
+                    • 🥉 第三志願：${slot3}<br><br>
+                    <b style="color: #a37976;">📌 訂位聲明：</b> ${bookingNote}
+                </div>
+            </div>
+        `);
+        document.getElementById('bookingResultBlock').scrollIntoView({ behavior: 'smooth' });
+        document.getElementById('friendName').value = ""; document.getElementById('friendEmail').value = "";
+    }
+</script>
+</body>
+</html>
