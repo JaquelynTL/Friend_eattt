@@ -135,6 +135,10 @@
     let timeSlots = [];
     let bookings = []; 
     let selectedRestaurant = "";
+    
+    // 🧱 升級 A：拉高權限層級，將「是否為管理員」設定為最高階的全域變數
+    const urlParams = new URLSearchParams(window.location.search);
+    const isAdmin = urlParams.get('admin') === '1217';
 
     loadCloudData();
 
@@ -160,27 +164,7 @@
             if (localSlots) timeSlots = JSON.parse(localSlots);
             if (localBook) bookings = JSON.parse(localBook);
         }
-        
-        // 🧱 管理功能 C：雲端載入後，判斷當前網址是否需要解鎖主人管理權限
-        checkAdminAccess();
         renderAll();
-    }
-
-    // 🧱 管理功能 D：網址暗號偵測機制
-    function checkAdminAccess() {
-        const urlParams = new URLSearchParams(window.location.search);
-        // 如果網址尾巴帶有 ?admin=1217
-        if (urlParams.get('admin') === '1217') {
-            document.getElementById('masterAdminBlock').style.display = 'block';
-            document.getElementById('masterAdminHr').style.display = 'block';
-            document.getElementById('masterHistoryBlock').style.display = 'block';
-            document.getElementById('masterHistoryHr').style.display = 'block';
-        } else {
-            document.getElementById('masterAdminBlock').style.display = 'none';
-            document.getElementById('masterAdminHr').style.display = 'none';
-            document.getElementById('masterHistoryBlock').style.display = 'none';
-            document.getElementById('masterHistoryHr').style.display = 'none';
-        }
     }
 
     async function saveAndRender() {
@@ -322,9 +306,6 @@
         }
     }
 
-    document.getElementById('friendTimeSelect1').addEventListener('change', renderAll);
-    document.getElementById('friendTimeSelect2').addEventListener('change', renderAll);
-
     function selectRes(name) { 
         if (selectedRestaurant === name) {
             selectedRestaurant = ""; 
@@ -335,6 +316,20 @@
     }
 
     function renderAll() {
+        // 🧱 核心修正 B：一進到渲染大腦，立刻根據全域 isAdmin 變數強制控制所有後台大塊的顯示與隱藏！
+        // 這樣可以百分之百杜絕重繪時後台死而復生彈出來的 Bug！
+        if (isAdmin) {
+            document.getElementById('masterAdminBlock').style.display = 'block';
+            document.getElementById('masterAdminHr').style.display = 'block';
+            document.getElementById('masterHistoryBlock').style.display = 'block';
+            document.getElementById('masterHistoryHr').style.display = 'block';
+        } else {
+            document.getElementById('masterAdminBlock').style.display = 'none';
+            document.getElementById('masterAdminHr').style.display = 'none';
+            document.getElementById('masterHistoryBlock').style.display = 'none';
+            document.getElementById('masterHistoryHr').style.display = 'none';
+        }
+
         const resContainer = document.getElementById('restaurantContainer');
         const takenRestaurantNames = bookings.map(b => b.restaurant);
         const visibleRestaurants = restaurants.filter(r => !takenRestaurantNames.includes(r.name));
@@ -343,16 +338,12 @@
             selectedRestaurant = "";
         }
 
-        // 🧱 管理功能 E：依據網址是否包含暗號，智慧隱藏卡片和時間上的「刪除按鈕」
-        const urlParams = new URLSearchParams(window.location.search);
-        const isAdmin = urlParams.get('admin') === '1217';
-
         if (visibleRestaurants.length === 0) {
             resContainer.innerHTML = `<p style="color:#aaa; text-align:center;">目前沒有可選餐廳（或所有餐廳都已經被朋友搶先預約走囉！）</p>`;
         } else {
             resContainer.innerHTML = visibleRestaurants.map(r => {
                 const timeHtml = r.time === "朋友手動推薦" ? "" : `<p>⏰ <strong>營業時間/菜單備註：</strong> ${r.time}</p>`;
-                // 如果是管理員才畫出刪除鈕
+                // 🧱 同步修復：依據最高全域權限判斷是否渲染小垃圾桶刪除按鈕
                 const deleteBtnHtml = isAdmin ? `<button class="delete-btn" onclick="event.stopPropagation(); deleteRes(${r.id});">刪除</button>` : '';
 
                 return `
@@ -370,7 +361,7 @@
         
         const ownerTimeDiv = document.getElementById('ownerTimeSlots');
         ownerTimeDiv.innerHTML = timeSlots.map((t, idx) => {
-            // 如果是管理員才畫出小叉叉扣除時間鈕
+            // 🧱 同步修復：依據最高全域權限判斷是否渲染我有空時間的小叉叉
             const deleteCross = isAdmin ? `<b style="color:#e63946; cursor:pointer; margin-left:5px;" onclick="deleteTime(${idx})">×</b>` : '';
             const displayLabel = (typeof t === 'object') ? '⚠️ 點我按叉叉即可刪除此髒資料' : t;
             return `<span class="time-badge">${displayLabel} ${deleteCross}</span>`;
@@ -451,7 +442,6 @@
         const isFriendCreated = selectedRestaurant.includes("(⚠️由新增者負責訂位)");
         let bookingNote = "";
         
-        // 🧱 完美嵌入大名：使用專屬反單引號與 ${name} 連動 [cite: 141, 143]
         if (isFriendCreated) {
             bookingNote = `我（${name}）會幫忙預約餐廳～預約好再傳訊息跟 Jaq 說!`;
         } else {
